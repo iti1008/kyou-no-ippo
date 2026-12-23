@@ -54,6 +54,7 @@ fieldset{border:0;padding:0;margin:0 0 16px}
 .cal span.busy{background:#5b6b69;color:#fff;align-self:flex-start;padding:0 4px}
 .pick{display:flex;flex-wrap:wrap;gap:8px;margin-top:6px}
 .pick button{min-height:44px;padding:6px 12px}
+.pick button:disabled{border-color:var(--line);color:#6f7d7b;cursor:default}
 .pick button[aria-pressed=true]{background:var(--main);color:#fff}
 .fix{flex:none;min-height:44px;align-self:center}
 .row{display:flex;justify-content:space-between;gap:12px}
@@ -95,18 +96,24 @@ nav button[aria-current=page]{background:var(--soft);font-weight:600}
   <div class="cal" id="cal"></div>
   <p class="note">色つき：その日にやる　枠だけ：その日が期日<br>「少し」「なし」：その日の空き具合</p>
   <div class="card" id="form">
-    <div id="editHead" hidden><h2 id="editName" style="margin-top:0"></h2><p class="note">日にちを変える時は、上のカレンダーを押してください。</p></div>
+    <div id="editHead" hidden><h2 id="editName" style="margin-top:0"></h2></div>
     <p class="big" id="picked"></p>
+    <div id="shift" hidden><div class="pick" id="shiftBtns"><button data-shift="-1">1日前</button><button data-shift="1">1日後</button><button data-shift="7">1週間後</button></div>
+      <p class="note">遠い日にする時は、上のカレンダーを押してください。</p></div>
     <fieldset id="busyBox"><legend>この日の空き具合は？</legend><div class="pick" id="busy"></div>
       <p class="note" id="busyNote" role="status"></p></fieldset>
-    <label for="name">やることの名前</label>
-    <input type="text" id="name" maxlength="60" autocomplete="off">
-    <div id="oftenBox"><p class="note">前に書いたものから選ぶ</p><div class="pick" id="often"></div></div>
-    <fieldset id="dateOpts" style="margin:16px 0 0"><legend>この日は？</legend><div class="pick" id="kind"></div></fieldset>
-    <details id="more"><summary>くわしく決める（<span id="sum"></span>）</summary>
-      <div id="timeBox"><label for="time">始める時刻</label><select id="time"></select></div>
-      <fieldset style="margin:16px 0"><legend>かかる時間（だいたい）</legend><div class="pick" id="mins"></div></fieldset>
-      <div class="pick" style="margin:0 0 16px"><button id="imp" aria-pressed="false">大事なこと</button></div>
+    <div id="top">
+      <div id="nameBox"><label for="name">やることの名前</label>
+        <input type="text" id="name" maxlength="60" autocomplete="off"></div>
+      <div id="oftenBox"><p class="note">前に書いたものから選ぶ</p><div class="pick" id="often"></div></div>
+      <fieldset id="dateOpts" style="margin:16px 0"><legend>この日は？</legend><div class="pick" id="kind"></div></fieldset>
+    </div>
+    <details id="more"><summary><span id="sumAdd">くわしく決める（<span id="sum"></span>）</span><span id="sumEdit" hidden>名前などを変える</span></summary>
+      <div id="inner">
+        <div id="timeBox"><label for="time">始める時刻</label><select id="time"></select></div>
+        <fieldset id="minsBox" style="margin:16px 0"><legend>かかる時間（だいたい）</legend><div class="pick" id="mins"></div></fieldset>
+        <div class="pick" id="impBox" style="margin:0 0 16px"><button id="imp" aria-pressed="false">大事なこと</button></div>
+      </div>
     </details>
     <p id="err" class="msg" role="alert"></p>
     <button class="primary" id="add">追加する</button>
@@ -333,6 +340,7 @@ function summary() {
 function drawForm() {
   $('editHead').hidden = $('editBtns').hidden = !editing;
   if (editing) $('editName').textContent = `「${editing.name}」を直す`;
+  document.querySelector('[data-shift="-1"]').disabled = !picked || picked <= iso(day());
   $('add').textContent = editing ? '変更を保存' : '追加する';
   $('busyBox').hidden = !picked || !!editing; $('busyNote').textContent = '';
   choices('busy', BUSY, busyOf(picked), v => {
@@ -387,14 +395,29 @@ function minsOf(t) {
   const total = t.left + state.plan.filter(c => c.done && c.task === t.id).reduce((a, c) => a + c.min, 0);
   return MINS.map(m => m[0]).reduce((a, b) => Math.abs(estimate(b, t.fixed) - total) < Math.abs(estimate(a, t.fixed) - total) ? b : a);
 }
+// 直す時は、よく変える日にちと時間を先に見せる
+function layout(edit) {
+  const [name, often, date, time, minutes, imp] = ['nameBox', 'oftenBox', 'dateOpts', 'timeBox', 'minsBox', 'impBox'].map($);
+  $('top').append(...(edit ? [time, minutes] : [name, often, date]));
+  $('inner').append(...(edit ? [name, often, date, imp] : [time, minutes, imp]));
+  $('sumAdd').hidden = edit; $('sumEdit').hidden = !edit; $('shift').hidden = !edit;
+}
+function toMonth(key) { const d = fromIso(key), n = day(); monthNo = Math.max(0, (d.getFullYear() - n.getFullYear()) * 12 + d.getMonth() - n.getMonth()); }
+document.querySelectorAll('[data-shift]').forEach(b => b.onclick = () => {
+  const y = $('form').getBoundingClientRect().top, d = picked ? fromIso(picked) : day();
+  d.setDate(d.getDate() + +b.dataset.shift);
+  picked = iso(d < day() ? day() : d); toMonth(picked); drawCal(); drawForm();
+  scrollBy(0, $('form').getBoundingClientRect().top - y); // 月が変わっても、押す場所がずれないようにする
+});
 function resetForm() {
   $('name').value = ''; $('time').value = ''; mins = 30; $('imp').setAttribute('aria-pressed', 'false'); $('more').open = false; $('err').textContent = '';
 }
-function endEdit() { editing = null; picked = null; kind = 'do'; monthNo = 0; resetForm(); }
+function endEdit() { editing = null; layout(false); picked = null; kind = 'do'; monthNo = 0; resetForm(); }
 function startEdit(t, from) {
   show('input');
   editing = t; origin = from; picked = t.due; kind = !t.due || t.fixed || t.moved ? 'do' : 'due'; mins = minsOf(t);
-  if (picked) { const d = fromIso(picked), n = day(); monthNo = Math.max(0, (d.getFullYear() - n.getFullYear()) * 12 + d.getMonth() - n.getMonth()); }
+  if (picked) toMonth(picked);
+  layout(true);
   $('name').value = t.name; $('time').value = t.time || ''; $('imp').setAttribute('aria-pressed', !!t.important);
   drawInput(); $('form').scrollIntoView();
 }
@@ -426,7 +449,7 @@ $('time').onchange = summary;
 $('add').onclick = () => {
   const name = $('name').value.trim();
   $('err').textContent = name ? '' : '名前を書いてください。短くて大丈夫です。';
-  if (!name) return $('name').focus();
+  if (!name) { if (editing) $('more').open = true; return $('name').focus(); }
   if (editing) return saveEdit(name);
   ensure();
   const fixed = !!picked && kind === 'do';
