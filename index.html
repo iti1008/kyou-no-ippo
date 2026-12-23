@@ -55,6 +55,9 @@ fieldset{border:0;padding:0;margin:0 0 16px}
 .pick{display:flex;flex-wrap:wrap;gap:8px;margin-top:6px}
 .pick button{min-height:44px;padding:6px 12px}
 .pick button[aria-pressed=true]{background:var(--main);color:#fff}
+.fix{flex:none;min-height:44px;align-self:center}
+.row{display:flex;justify-content:space-between;gap:12px}
+.row>:first-child{flex:1;min-width:0}
 .item{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:8px 0;border-bottom:1px solid var(--line)}
 .item>span{min-width:0;overflow-wrap:anywhere}
 .item button{flex:none;min-height:44px}
@@ -91,7 +94,8 @@ nav button[aria-current=page]{background:var(--soft);font-weight:600}
   <div class="calhead"><button id="prev" aria-label="前の月">＜</button><b id="month" aria-live="polite"></b><button id="next" aria-label="次の月">＞</button></div>
   <div class="cal" id="cal"></div>
   <p class="note">色つき：その日にやる　枠だけ：その日が期日<br>「少し」「なし」：その日の空き具合</p>
-  <div class="card">
+  <div class="card" id="form">
+    <div id="editHead" hidden><h2 id="editName" style="margin-top:0"></h2><p class="note">日にちを変える時は、上のカレンダーを押してください。</p></div>
     <p class="big" id="picked"></p>
     <fieldset id="busyBox"><legend>この日の空き具合は？</legend><div class="pick" id="busy"></div>
       <p class="note" id="busyNote" role="status"></p></fieldset>
@@ -106,6 +110,7 @@ nav button[aria-current=page]{background:var(--soft);font-weight:600}
     </details>
     <p id="err" class="msg" role="alert"></p>
     <button class="primary" id="add">追加する</button>
+    <div class="two" id="editBtns" hidden><button id="cancel">やめる</button><button id="del">消す</button></div>
     <p id="added" role="status"></p>
   </div>
   <div id="list"></div>
@@ -151,6 +156,7 @@ const short = s => { const d = fromIso(s); return `${d.getMonth() + 1}/${d.getDa
 const daysTo = s => Math.round((fromIso(s) - day()) / 864e5);
 
 // ---- 状態（調子は保存しない） ----
+let editing = null, origin = 'input'; // 直している途中のタスクと、戻る先の画面
 let state = null, mood = 'normal', stepNo = 0, resting = false, stopped = false;
 try { state = JSON.parse(localStorage.getItem(KEY)); } catch (e) {}
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) {} };
@@ -201,6 +207,7 @@ const lateTasks = () => state.tasks.filter(t => t.due && !t.moved && t.left > 0 
 function el(tag, text, cls) { const e = document.createElement(tag); if (text != null) e.textContent = text; if (cls) e.className = cls; return e; }
 function btn(text, fn, primary) { const b = el('button', text, primary ? 'primary' : ''); b.onclick = fn; return b; }
 function show(tab) {
+  if (editing) endEdit();
   ['today', 'plan', 'input'].forEach(x => $(x).hidden = x !== tab);
   document.querySelectorAll('[data-tab]').forEach(b => b.dataset.tab === tab ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current'));
   if (tab === 'today') drawToday();
@@ -209,12 +216,15 @@ function show(tab) {
   scrollTo(0, 0);
 }
 function empty(box) { box.append(el('p', 'まだ計画がありません。カレンダーに1つ書くところから始めましょう。'), btn('やることを書く', () => show('input'), true)); }
+function fixBtn(t, from) { const b = btn('直す', () => startEdit(t, from)); b.className = 'fix'; b.setAttribute('aria-label', `「${t.name}」を直す`); return b; }
 function taskCard(c) {
   const t = taskOf(c), card = el('div', null, 'card' + (c.done ? ' done' : '')), lab = el('label', null, 'task');
   const box = el('input'); box.type = 'checkbox'; box.checked = c.done;
   box.onchange = () => { c.done = box.checked; stopped = false; if (c.done && c.date > iso(day())) c.date = iso(day()); t.left = Math.max(0, t.left + (c.done ? -c.min : c.min)); save(); drawToday(); };
   const s = el('span'); s.append(el('b', t.name), el('span', `${t.time ? t.time + 'から・' : ''}${c.min}分・${t.cat}`, 'meta'), el('span', `理由：${reason(t)}`, 'meta'));
-  lab.append(box, s); card.append(lab); return card;
+  lab.append(box, s); card.append(lab);
+  if (!c.done) { card.classList.add('row'); card.append(fixBtn(t, 'today')); }
+  return card;
 }
 
 // ---- 今日 ----
@@ -280,7 +290,7 @@ function drawPlan() {
   const days = [...new Set(open.map(c => c.date))].sort();
   const addDay = (d, to) => {
     const row = el('div', null, 'day'), ul = el('ul');
-    open.filter(c => c.date === d).forEach(c => { const t = taskOf(c), li = el('li', t.name); li.append(el('span', `${t.time ? t.time + 'から・' : ''}${c.min}分・${t.cat}`, 'meta')); ul.append(li); });
+    open.filter(c => c.date === d).forEach(c => { const t = taskOf(c), li = el('li', null, 'row'), s = el('span', t.name); s.append(el('span', `${t.time ? t.time + 'から・' : ''}${c.min}分・${t.cat}`, 'meta')); li.append(s, fixBtn(t, 'plan')); ul.append(li); });
     row.append(el('b', short(d)), ul); to.append(row);
   };
   days.slice(0, 14).forEach(d => addDay(d, box));
@@ -312,7 +322,7 @@ function ensure() {
 }
 function drawOften() {
   const list = state ? state.names.slice(0, 6) : [];
-  $('oftenBox').hidden = !list.length;
+  $('oftenBox').hidden = !list.length || !!editing;
   $('often').replaceChildren(...list.map(o => btn(o.name, () => { $('name').value = o.name; mins = o.mins; $('err').textContent = ''; $('added').textContent = ''; drawForm(); })));
 }
 // 閉じていても、今の設定がわかるようにする
@@ -321,7 +331,10 @@ function summary() {
   $('sum').textContent = (time ? time + 'から・' : '') + MINS.find(m => m[0] === mins)[1] + ($('imp').getAttribute('aria-pressed') === 'true' ? '・大事' : '');
 }
 function drawForm() {
-  $('busyBox').hidden = !picked; $('busyNote').textContent = '';
+  $('editHead').hidden = $('editBtns').hidden = !editing;
+  if (editing) $('editName').textContent = `「${editing.name}」を直す`;
+  $('add').textContent = editing ? '変更を保存' : '追加する';
+  $('busyBox').hidden = !picked || !!editing; $('busyNote').textContent = '';
   choices('busy', BUSY, busyOf(picked), v => {
     ensure(); if (v === 1) delete state.busy[picked]; else state.busy[picked] = v;
     refit(); drawCal(); $('busyNote').textContent = v === 1 ? 'いつもの量で計画します。' : v ? 'この日は作業を半分に減らします。' : 'この日は、割り振る作業を入れません。';
@@ -361,17 +374,50 @@ function drawList() {
   ts.sort((a, b) => (a.due || '9').localeCompare(b.due || '9')).forEach(t => {
     const row = el('div', null, 'item'), s = el('span', t.name);
     s.append(el('span', (!t.due ? '日にちなし' : short(t.due) + (t.fixed ? (t.time ? ' ' + t.time + 'から' : '') : t.moved ? 'から延期' : 'まで')) + (t.important ? '・大事' : ''), 'meta'));
-    const del = btn('消す', () => {
-      if (!confirm(`「${t.name}」を消しますか？`)) return;
-      state.tasks = state.tasks.filter(x => x !== t); state.plan = state.plan.filter(c => c.task !== t.id);
-      if (!state.tasks.some(x => x.name === t.name)) state.names = state.names.filter(o => o.name !== t.name);
-      refit(); drawInput();
-    });
-    del.setAttribute('aria-label', `「${t.name}」を消す`);
-    row.append(s, del); box.append(row);
+    row.append(s, fixBtn(t, 'input')); box.append(row);
   });
 }
-function drawInput() { if (picked && picked < iso(day())) picked = null; if (state) ensure(); drawCal(); drawForm(); drawOften(); drawList(); }
+function drawInput() { if (!editing && picked && picked < iso(day())) picked = null; if (state) ensure(); drawCal(); drawForm(); drawOften(); drawList(); }
+
+// ---- 登録したものを直す ----
+const estimate = (m, fixed) => fixed ? m : Math.ceil(m * BUFFER / 10) * 10;
+// 前の版で登録したものは、残り時間と終わった分から近い選択肢を選ぶ
+function minsOf(t) {
+  if (t.mins) return t.mins;
+  const total = t.left + state.plan.filter(c => c.done && c.task === t.id).reduce((a, c) => a + c.min, 0);
+  return MINS.map(m => m[0]).reduce((a, b) => Math.abs(estimate(b, t.fixed) - total) < Math.abs(estimate(a, t.fixed) - total) ? b : a);
+}
+function resetForm() {
+  $('name').value = ''; $('time').value = ''; mins = 30; $('imp').setAttribute('aria-pressed', 'false'); $('more').open = false; $('err').textContent = '';
+}
+function endEdit() { editing = null; picked = null; kind = 'do'; monthNo = 0; resetForm(); }
+function startEdit(t, from) {
+  show('input');
+  editing = t; origin = from; picked = t.due; kind = !t.due || t.fixed || t.moved ? 'do' : 'due'; mins = minsOf(t);
+  if (picked) { const d = fromIso(picked), n = day(); monthNo = Math.max(0, (d.getFullYear() - n.getFullYear()) * 12 + d.getMonth() - n.getMonth()); }
+  $('name').value = t.name; $('time').value = t.time || ''; $('imp').setAttribute('aria-pressed', !!t.important);
+  drawInput(); $('form').scrollIntoView();
+}
+function saveEdit(name) {
+  const t = editing, old = t.name, before = estimate(minsOf(t), t.fixed);
+  const sameDay = picked === t.due && (!picked || kind === (t.fixed || t.moved ? 'do' : 'due'));
+  if (!(sameDay && t.moved)) { t.due = picked; t.fixed = !!picked && kind === 'do'; t.moved = false; }
+  t.time = t.fixed ? $('time').value : '';
+  t.left = Math.max(5, t.left + estimate(mins, t.fixed) - before); // 終わった分は残したまま、差だけ直す
+  t.mins = mins; t.important = $('imp').getAttribute('aria-pressed') === 'true';
+  if (name !== old) { t.name = name; t.cat = catOf(name); }
+  state.names = [{ name, mins }, ...state.names.filter(o => o.name !== name && (o.name !== old || state.tasks.some(x => x.name === old)))].slice(0, 30);
+  finishEdit(`「${name}」を直しました。計画も直っています。`);
+}
+function finishEdit(text) { stopped = false; refit(); show(origin); if (origin === 'input') $('added').textContent = text; }
+$('cancel').onclick = () => show(origin);
+$('del').onclick = () => {
+  const t = editing;
+  if (!confirm(`「${t.name}」を消しますか？`)) return;
+  state.tasks = state.tasks.filter(x => x !== t); state.plan = state.plan.filter(c => c.task !== t.id);
+  if (!state.tasks.some(x => x.name === t.name)) state.names = state.names.filter(o => o.name !== t.name);
+  finishEdit(`「${t.name}」を消しました。`);
+};
 
 $('prev').onclick = () => { monthNo--; drawCal(); };
 $('next').onclick = () => { monthNo++; drawCal(); };
@@ -381,16 +427,16 @@ $('add').onclick = () => {
   const name = $('name').value.trim();
   $('err').textContent = name ? '' : '名前を書いてください。短くて大丈夫です。';
   if (!name) return $('name').focus();
+  if (editing) return saveEdit(name);
   ensure();
   const fixed = !!picked && kind === 'do';
   state.tasks.push({
     id: Math.max(-1, ...state.tasks.map(t => t.id)) + 1, name, cat: catOf(name), due: picked, fixed, time: fixed ? $('time').value : '',
-    important: $('imp').getAttribute('aria-pressed') === 'true', left: fixed ? mins : Math.ceil(mins * BUFFER / 10) * 10
+    important: $('imp').getAttribute('aria-pressed') === 'true', mins, left: estimate(mins, fixed)
   });
   state.names = [{ name, mins }, ...state.names.filter(o => o.name !== name)].slice(0, 30);
   stopped = false; refit();
-  $('name').value = ''; $('time').value = ''; mins = 30; $('imp').setAttribute('aria-pressed', 'false'); $('more').open = false;
-  drawInput(); $('added').textContent = `「${name}」を追加しました。計画にも入っています。`;
+  resetForm(); drawInput(); $('added').textContent = `「${name}」を追加しました。計画にも入っています。`;
 };
 ['wd', 'we'].forEach(id => $(id).onchange = () => { if (state) { state[id] = +$(id).value; refit(); } });
 document.querySelectorAll('[data-tab]').forEach(b => b.onclick = () => show(b.dataset.tab));
