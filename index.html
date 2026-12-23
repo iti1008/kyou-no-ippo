@@ -1,0 +1,401 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>きょうの一歩（見本版）</title>
+<meta name="robots" content="noindex">
+<meta name="apple-mobile-web-app-title" content="きょうの一歩">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<style>
+:root{--bg:#eef3f1;--card:#fff;--ink:#1d2b2a;--sub:#536462;--main:#1f5c55;--soft:#d9e8e4;--line:#c5d3d0;--warm:#fff3d6}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.7 "Hiragino Sans","Yu Gothic UI","Noto Sans JP",sans-serif}
+.wrap{max-width:560px;margin:auto;padding:16px 16px 110px}
+.demo{font-size:13px;color:var(--sub);margin:0 0 12px}
+h1{font-size:24px;line-height:1.4;margin:0 0 16px}
+h2{font-size:17px;margin:24px 0 8px}
+p{margin:8px 0}
+.note{font-size:14px;color:var(--sub)}
+label,legend{font-weight:600}
+input[type=text],select{width:100%;font:inherit;color:inherit;background:#fff;border:1px solid #7d908d;border-radius:8px;padding:10px}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:16px 0}
+button{font:inherit;cursor:pointer;min-height:48px;border-radius:8px;border:1px solid var(--main);background:#fff;color:var(--main);padding:8px 14px}
+button.primary{width:100%;background:var(--main);color:#fff;font-weight:600}
+button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid #d58a00;outline-offset:2px}
+fieldset{border:0;padding:0;margin:0 0 16px}
+.mood{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:6px}
+.mood button[aria-pressed=true]{background:var(--main);color:#fff;font-weight:600}
+.card{background:var(--card);border-radius:12px;padding:14px 16px;margin:10px 0}
+.task{display:flex;gap:12px;align-items:flex-start;cursor:pointer;font-weight:400}
+.task input{width:26px;height:26px;flex:none;margin:2px 0 0;accent-color:var(--main)}
+.task b{display:block;overflow-wrap:anywhere}
+.done b{text-decoration:line-through;color:var(--sub)}
+.meta{display:block;font-size:14px;color:var(--sub)}
+.big{font-size:21px;font-weight:600;line-height:1.5;margin:4px 0 14px;overflow-wrap:anywhere}
+.warm{background:var(--warm)}
+.day{display:grid;grid-template-columns:100px 1fr;gap:8px;padding:10px 0;border-bottom:1px solid var(--line)}
+.day ul{margin:0;padding:0;list-style:none}
+.day li{overflow-wrap:anywhere}
+.msg{color:#8a2d14;font-weight:600}
+.calhead{display:grid;grid-template-columns:48px 1fr 48px;align-items:center;text-align:center}
+.calhead b{font-size:18px}
+.cal{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));border-top:1px solid var(--line);border-left:1px solid var(--line);background:#fff;margin:8px 0 4px}
+.cal>*{border:0;border-right:1px solid var(--line);border-bottom:1px solid var(--line);border-radius:0;color:var(--ink)}
+.cal .wk{text-align:center;font-size:13px;color:var(--sub);background:var(--bg)}
+.cal button{min-height:64px;padding:3px;display:flex;flex-direction:column;align-items:stretch;text-align:left;font-size:14px;line-height:1.35;background:#fff}
+.cal button:disabled{color:#8b9997;background:#f6f8f7;cursor:default}
+.cal .now i{background:var(--main);color:#fff;border-radius:4px;padding:0 4px;align-self:flex-start}
+.cal i{font-style:normal}
+.cal button[aria-pressed=true]{background:var(--warm);box-shadow:inset 0 0 0 2px var(--main)}
+.cal span{font-size:11px;white-space:nowrap;overflow:hidden;border-radius:3px;padding:0 2px;margin-top:2px;background:var(--soft)}
+.cal span.due{background:none;box-shadow:inset 0 0 0 1px #7d908d}
+.cal span.busy{background:#5b6b69;color:#fff;align-self:flex-start;padding:0 4px}
+.pick{display:flex;flex-wrap:wrap;gap:8px;margin-top:6px}
+.pick button{min-height:44px;padding:6px 12px}
+.pick button[aria-pressed=true]{background:var(--main);color:#fff}
+.item{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:8px 0;border-bottom:1px solid var(--line)}
+.item>span{min-width:0;overflow-wrap:anywhere}
+.item button{flex:none;min-height:44px}
+summary{cursor:pointer;padding:12px 0;font-weight:600}
+nav{position:fixed;bottom:0;left:0;right:0;background:#fff;border-top:1px solid var(--line);padding:8px 16px calc(8px + env(safe-area-inset-bottom))}
+nav div{max-width:528px;margin:auto;display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+nav button{border-color:transparent}
+nav button[aria-current=page]{background:var(--soft);font-weight:600}
+</style>
+</head>
+<body>
+<div class="wrap">
+<p class="demo">見本版：AIはまだつながっていません。簡単なルールで計画を作ります。</p>
+
+<main>
+<section id="today">
+  <h1>今日やること</h1>
+  <fieldset><legend>今日の調子は？</legend>
+    <div class="mood">
+      <button data-mood="good">良い</button><button data-mood="normal">普通</button><button data-mood="low">低い</button>
+    </div>
+  </fieldset>
+  <div id="todayBody" aria-live="polite"></div>
+</section>
+
+<section id="plan" hidden>
+  <h1>計画を見直す</h1>
+  <div id="planBody"></div>
+</section>
+
+<section id="input" hidden>
+  <h1>やることを書く</h1>
+  <p class="note">日にちを押して、名前を書くだけで追加できます。</p>
+  <div class="calhead"><button id="prev" aria-label="前の月">＜</button><b id="month" aria-live="polite"></b><button id="next" aria-label="次の月">＞</button></div>
+  <div class="cal" id="cal"></div>
+  <p class="note">色つき：その日にやる　枠だけ：その日が期日<br>「少し」「なし」：その日の空き具合</p>
+  <div class="card">
+    <p class="big" id="picked"></p>
+    <fieldset id="busyBox"><legend>この日の空き具合は？</legend><div class="pick" id="busy"></div>
+      <p class="note" id="busyNote" role="status"></p></fieldset>
+    <label for="name">やることの名前</label>
+    <input type="text" id="name" maxlength="60" autocomplete="off">
+    <div id="oftenBox"><p class="note">前に書いたものから選ぶ</p><div class="pick" id="often"></div></div>
+    <fieldset id="dateOpts" style="margin:16px 0 0"><legend>この日は？</legend><div class="pick" id="kind"></div></fieldset>
+    <details id="more"><summary>くわしく決める（<span id="sum"></span>）</summary>
+      <div id="timeBox"><label for="time">始める時刻</label><select id="time"></select></div>
+      <fieldset style="margin:16px 0"><legend>かかる時間（だいたい）</legend><div class="pick" id="mins"></div></fieldset>
+      <div class="pick" style="margin:0 0 16px"><button id="imp" aria-pressed="false">大事なこと</button></div>
+    </details>
+    <p id="err" class="msg" role="alert"></p>
+    <button class="primary" id="add">追加する</button>
+    <p id="added" role="status"></p>
+  </div>
+  <div id="list"></div>
+  <details><summary>1日に使える時間を変える</summary>
+    <div class="two">
+      <div><label for="wd">平日</label><select id="wd"></select></div>
+      <div><label for="we">土日</label><select id="we"></select></div>
+    </div>
+  </details>
+  <p class="note">入力した内容は、このブラウザの中だけに保存します。調子は保存しません。</p>
+</section>
+</main>
+</div>
+<nav aria-label="画面の切り替え"><div>
+  <button data-tab="today">今日</button><button data-tab="plan">計画</button><button data-tab="input">入力</button>
+</div></nav>
+
+<script>
+const $ = id => document.getElementById(id);
+const KEY = 'kyou-no-ippo-demo';
+const BUFFER = 1.3;   // 所要時間を3割長めに見積もる
+const FILL = 0.7;     // 使える時間の7割まで予定を入れる
+const HORIZON = 180;  // 何日先まで計画するか
+const CATS = {
+  '学習': /python|ai|プログラ|学習|勉強|課題|コード|講座|復習/i,
+  '講師': /授業|教材|生徒|日本語|レッスン|講師/,
+  'ビジネス': /請求|顧客|商品|営業|企画|投稿|売上|契約|ビジネス|資料/,
+  '家庭': /家|掃除|買い物|買う|病院|料理|子ども|洗濯|家族|保育園|学校/
+};
+const STEPS = {
+  '学習': ['教材を開いて、続きの場所を確認する','1問だけ、または1ページだけ見る','わからない言葉を1つメモする'],
+  '講師': ['前回の教材を開く','授業で話したいことを1つ書く','使えそうな例文を1つ選ぶ'],
+  'ビジネス': ['必要なファイルを開く','やることを1行だけ書く','最初の1文だけ書く'],
+  '家庭': ['必要なものを1つだけ用意する','目の前の1か所だけ手をつける','次にすることを1つメモする'],
+  'その他': ['必要なものを1つだけ用意する','最初にすることを1行で書く','5分だけ手をつける']
+};
+
+// ---- 日付 ----
+const day = (n = 0) => { const d = new Date(); return new Date(d.getFullYear(), d.getMonth(), d.getDate() + n); };
+const iso = d => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+const fromIso = s => { const [y, m, d] = s.split('-').map(Number); return new Date(y, m - 1, d); };
+const short = s => { const d = fromIso(s); return `${d.getMonth() + 1}/${d.getDate()}(${'日月火水木金土'[d.getDay()]})`; };
+const daysTo = s => Math.round((fromIso(s) - day()) / 864e5);
+
+// ---- 状態（調子は保存しない） ----
+let state = null, mood = 'normal', stepNo = 0, resting = false, stopped = false;
+try { state = JSON.parse(localStorage.getItem(KEY)); } catch (e) {}
+const save = () => { try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) {} };
+
+// 名前から分野を推測する（将来はここをAIに置き換える）
+const catOf = name => Object.keys(CATS).find(c => CATS[c].test(name)) || 'その他';
+
+// ---- 優先順位と日ごとの割り当て ----
+const score = t => (t.due ? daysTo(t.due) : 999) - (t.important ? 3 : 0);
+function reason(t) {
+  if (t.fixed) return (t.important ? '重要・' : '') + 'この日にやる予定';
+  if (t.moved) return `${short(t.due)}から延ばした予定`;
+  const n = t.due && daysTo(t.due);
+  const due = !t.due ? '期日なし' : n < 0 ? `期日は${short(t.due)}` : n === 0 ? '期日が今日' : `期日まであと${n}日`;
+  return (t.important ? '重要・' : '') + due;
+}
+// fixed = その日にやる予定。push = 今日の分も先へ延ばす
+function schedule(start, push) {
+  state.from = iso(day(start));
+  state.tasks.forEach(t => { if (t.fixed && t.left > 0 && daysTo(t.due) < (push ? start : 0)) { t.fixed = false; t.moved = true; t.time = ''; } });
+  const kept = state.plan.filter(c => c.done), left = state.tasks.filter(t => t.left > 0);
+  const fixed = left.filter(t => t.fixed).sort((a, b) => (a.time || '99').localeCompare(b.time || '99'));
+  const queue = left.filter(t => !t.fixed).sort((a, b) => score(a) - score(b)).map(t => ({ t, left: t.left }));
+  const out = fixed.map(t => ({ task: t.id, date: t.due, min: t.left, done: false }));
+  for (let i = start; i < start + HORIZON && queue.length; i++) {
+    const d = day(i), key = iso(d), weekend = d.getDay() % 6 === 0;
+    const used = kept.concat(out).filter(c => c.date === key).reduce((a, c) => a + c.min, 0);
+    let room = Math.floor((weekend ? state.we : state.wd) * 60 * FILL * busyOf(key) / 5) * 5 - used;
+    while (room >= 5 && queue.length) {
+      const q = queue[0], min = Math.min(room, q.left);
+      out.push({ task: q.t.id, date: key, min, done: false });
+      room -= min; q.left -= min;
+      if (q.left <= 0) queue.shift();
+    }
+  }
+  state.plan = kept.concat(out);
+  state.unplaced = queue.map(q => q.t.id);
+  save();
+}
+const refit = () => schedule(state.from ? Math.max(0, daysTo(state.from)) : 0);
+// その日の空き具合：1=空いている、0.5=少しだけ、0=空きなし
+const busyOf = key => state && state.busy && key in state.busy ? state.busy[key] : 1;
+const taskOf = c => state.tasks.find(t => t.id === c.task);
+const lateTasks = () => state.tasks.filter(t => t.due && !t.moved && t.left > 0 &&
+  (state.unplaced.includes(t.id) || state.plan.some(c => !c.done && c.task === t.id && c.date > t.due)));
+
+// ---- 画面の部品 ----
+function el(tag, text, cls) { const e = document.createElement(tag); if (text != null) e.textContent = text; if (cls) e.className = cls; return e; }
+function btn(text, fn, primary) { const b = el('button', text, primary ? 'primary' : ''); b.onclick = fn; return b; }
+function show(tab) {
+  ['today', 'plan', 'input'].forEach(x => $(x).hidden = x !== tab);
+  document.querySelectorAll('[data-tab]').forEach(b => b.dataset.tab === tab ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current'));
+  if (tab === 'today') drawToday();
+  if (tab === 'plan') drawPlan();
+  if (tab === 'input') { $('added').textContent = ''; $('err').textContent = ''; drawInput(); }
+  scrollTo(0, 0);
+}
+function empty(box) { box.append(el('p', 'まだ計画がありません。カレンダーに1つ書くところから始めましょう。'), btn('やることを書く', () => show('input'), true)); }
+function taskCard(c) {
+  const t = taskOf(c), card = el('div', null, 'card' + (c.done ? ' done' : '')), lab = el('label', null, 'task');
+  const box = el('input'); box.type = 'checkbox'; box.checked = c.done;
+  box.onchange = () => { c.done = box.checked; stopped = false; if (c.done && c.date > iso(day())) c.date = iso(day()); t.left = Math.max(0, t.left + (c.done ? -c.min : c.min)); save(); drawToday(); };
+  const s = el('span'); s.append(el('b', t.name), el('span', `${t.time ? t.time + 'から・' : ''}${c.min}分・${t.cat}`, 'meta'), el('span', `理由：${reason(t)}`, 'meta'));
+  lab.append(box, s); card.append(lab); return card;
+}
+
+// ---- 今日 ----
+function drawToday() {
+  document.querySelectorAll('[data-mood]').forEach(b => b.setAttribute('aria-pressed', b.dataset.mood === mood));
+  const box = $('todayBody'); box.replaceChildren();
+  if (!state || !state.tasks.length) return empty(box);
+  const now = iso(day()), open = state.plan.filter(c => !c.done);
+  if (!open.length && state.unplaced.length) return box.append(el('p', '使える時間が「なし」のため、予定に入れられません。'), btn('使える時間を変える', () => show('input'), true));
+  if (!open.length) return box.append(el('p', '予定した作業はすべて終わりました。おつかれさまでした。'), btn('新しくやることを書く', () => show('input'), true));
+
+  if (mood === 'low') {
+    const card = el('div', null, 'card warm');
+    if (resting) {
+      card.append(el('p', '今日はここまででOKです。', 'big'), btn('もう1つやる', () => { resting = false; drawToday(); }));
+    } else {
+      const pick = open.find(c => c.date <= now) || open.find(c => !taskOf(c).fixed);
+      if (!pick) return box.append(el('p', '今日の予定はありません。ゆっくり過ごして大丈夫です。'));
+      const t = taskOf(pick), list = STEPS[t.cat];
+      card.append(el('p', 'まずはこれだけ・5分'), el('p', list[stepNo % list.length], 'big'), el('p', `「${t.name}」の最初の一歩です`, 'note'),
+        btn('できた', () => { t.left = Math.max(5, t.left - 5); stepNo++; resting = true; save(); drawToday(); }, true));
+    }
+    return box.append(card, el('p', '残りは「計画」の画面で組み直せます。', 'note'));
+  }
+
+  if (open.some(c => c.date < now)) {
+    const card = el('div', null, 'card warm');
+    card.append(el('p', '前の日の作業が残っています。今日からの計画に直しましょう。'), btn('今日から組み直す', () => { schedule(0); drawToday(); }, true));
+    return box.append(card);
+  }
+  const mine = state.plan.filter(c => c.date === now);
+  if (!mine.length) box.append(el('p', '今日の予定はありません。ゆっくり過ごして大丈夫です。'));
+  mine.forEach(c => box.append(taskCard(c)));
+  const next = state.plan.find(c => c.date > now && !c.done && !taskOf(c).fixed);
+  const finished = mine.length && mine.every(c => c.done);
+  if (finished) {
+    const card = el('div', null, 'card warm');
+    if (stopped || !next) card.append(el('p', 'おつかれさまでした。今日はここまででOKです。'));
+    else {
+      const t = taskOf(next), more = mine.some(c => c.task === next.task), two = el('div', null, 'two');
+      two.append(btn('やってみる', () => { next.date = now; save(); drawToday(); }), btn('今日はここまで', () => { stopped = true; drawToday(); }));
+      card.append(el('p', '今日の分は終わりました。'), el('p', '次のタスクもやってみますか？', 'big'),
+        el('p', `次：${t.name}${more ? '（続き）' : ''}・${next.min}分`), two);
+    }
+    box.append(card);
+  }
+  if (mood === 'good' && next && !finished) box.append(el('h2', '余裕があれば、先の分も'), taskCard(next));
+}
+
+// ---- 計画 ----
+function drawPlan() {
+  const box = $('planBody'); box.replaceChildren();
+  if (!state || !state.tasks.length) return empty(box);
+  lateTasks().forEach(t => {
+    const c = el('div', null, 'card warm');
+    c.append(el('b', t.name), el('p', `今の計画では、期日の${short(t.due)}に間に合わない可能性があります。期日、作業の量、使える時間のどれかを見直せないか考えてみましょう。`));
+    box.append(c);
+  });
+  const open = state.plan.filter(c => !c.done);
+  if (!open.length) return box.append(el('p', state.unplaced.length ? '「入力」の画面で、使える時間を選んでください。' : '残っている作業はありません。'));
+  box.append(btn('残りを明日から組み直す', () => { schedule(1, true); drawPlan(); $('planBody').prepend(el('p', '明日からの計画に直しました。今日はここまででOKです。')); }, true),
+    el('p', '今日できなかったときに押してください。', 'note'));
+  const days = [...new Set(open.map(c => c.date))].sort();
+  const addDay = (d, to) => {
+    const row = el('div', null, 'day'), ul = el('ul');
+    open.filter(c => c.date === d).forEach(c => { const t = taskOf(c), li = el('li', t.name); li.append(el('span', `${t.time ? t.time + 'から・' : ''}${c.min}分・${t.cat}`, 'meta')); ul.append(li); });
+    row.append(el('b', short(d)), ul); to.append(row);
+  };
+  days.slice(0, 14).forEach(d => addDay(d, box));
+  if (days.length > 14) box.append(el('p', `このあと、${short(days[days.length - 1])}まで続きます。`, 'note'));
+}
+
+// ---- 入力 ----
+function fill(id, value) {
+  [0, .5, 1, 1.5, 2, 3, 4, 5, 6, 8].forEach(h => { const o = el('option', h === 0 ? 'なし' : h === .5 ? '30分' : h % 1 ? `${Math.floor(h)}時間半` : `${h}時間`); o.value = h; $(id).append(o); });
+  $(id).value = value;
+}
+fill('wd', state ? state.wd : 1); fill('we', state ? state.we : 3);
+const MINS = [[15, '15分'], [30, '30分'], [60, '1時間'], [120, '2時間'], [180, '3時間'], [300, '5時間']];
+const BUSY = [[1, '空いている'], [.5, '少しだけ'], [0, '空きなし']];
+let picked = null, kind = 'do', mins = 30, monthNo = 0;
+$('time').append(new Option('決めない', ''));
+for (let m = 360; m < 1440; m += 30) { const v = String(m / 60 | 0).padStart(2, '0') + ':' + (m % 60 ? '30' : '00'); $('time').append(new Option(v, v)); }
+
+function choices(id, list, now, set) {
+  $(id).replaceChildren(...list.map(([v, text]) => {
+    const b = btn(text, () => { set(v); [...$(id).children].forEach(x => x.setAttribute('aria-pressed', x === b)); });
+    b.setAttribute('aria-pressed', v === now); return b;
+  }));
+}
+function ensure() {
+  if (!state) state = { tasks: [], plan: [], unplaced: [], wd: +$('wd').value, we: +$('we').value };
+  if (!state.busy) state.busy = {};
+  if (!state.names) state.names = [...new Set(state.tasks.map(t => t.name))].map(name => ({ name, mins: 30 }));
+}
+function drawOften() {
+  const list = state ? state.names.slice(0, 6) : [];
+  $('oftenBox').hidden = !list.length;
+  $('often').replaceChildren(...list.map(o => btn(o.name, () => { $('name').value = o.name; mins = o.mins; $('err').textContent = ''; $('added').textContent = ''; drawForm(); })));
+}
+// 閉じていても、今の設定がわかるようにする
+function summary() {
+  const time = picked && kind === 'do' && $('time').value;
+  $('sum').textContent = (time ? time + 'から・' : '') + MINS.find(m => m[0] === mins)[1] + ($('imp').getAttribute('aria-pressed') === 'true' ? '・大事' : '');
+}
+function drawForm() {
+  $('busyBox').hidden = !picked; $('busyNote').textContent = '';
+  choices('busy', BUSY, busyOf(picked), v => {
+    ensure(); if (v === 1) delete state.busy[picked]; else state.busy[picked] = v;
+    refit(); drawCal(); $('busyNote').textContent = v === 1 ? 'いつもの量で計画します。' : v ? 'この日は作業を半分に減らします。' : 'この日は、割り振る作業を入れません。';
+  });
+  $('picked').textContent = picked ? short(picked) : '日にちは決めない';
+  $('dateOpts').hidden = !picked; $('timeBox').hidden = !picked || kind !== 'do'; summary();
+  choices('kind', [['do', 'この日にやる'], ['due', 'この日までにやる']], kind, v => { kind = v; $('timeBox').hidden = v !== 'do'; summary(); });
+  choices('mins', MINS, mins, v => { mins = v; summary(); });
+}
+function drawCal() {
+  const first = new Date(day().getFullYear(), day().getMonth() + monthNo, 1), y = first.getFullYear(), m = first.getMonth();
+  $('month').textContent = `${y}年${m + 1}月`; $('prev').disabled = monthNo === 0;
+  const cells = [...'日月火水木金土'].map(w => el('div', w, 'wk'));
+  for (let i = 0; i < first.getDay(); i++) cells.push(el('div'));
+  const last = new Date(y, m + 1, 0).getDate(), now = iso(day());
+  for (let n = 1; n <= last; n++) {
+    const key = iso(new Date(y, m, n)), b = el('button', null, key === now ? 'now' : '');
+    const ts = state ? state.tasks.filter(t => t.due === key && t.left > 0) : [];
+    b.append(el('i', n)); b.disabled = key < now; b.dataset.date = key;
+    const free = busyOf(key), word = free === 1 ? '' : free ? '少し' : 'なし';
+    if (word) b.append(el('span', word, 'busy'));
+    ts.slice(0, 2).forEach(t => b.append(el('span', t.name, t.fixed ? '' : 'due')));
+    if (ts.length > 2) b.append(el('i', `他${ts.length - 2}件`));
+    b.setAttribute('aria-pressed', key === picked);
+    b.setAttribute('aria-label', short(key) + (word ? '、空き' + word : '') + (ts.length ? '、' + ts.map(t => t.name).join('、') : ''));
+    b.onclick = () => { picked = picked === key ? null : key; $('added').textContent = ''; drawCal(); drawForm(); };
+    cells.push(b);
+  }
+  while (cells.length % 7) cells.push(el('div'));
+  if (monthNo === 0) cells.splice(7, Math.floor((first.getDay() + day().getDate() - 1) / 7) * 7); // 過ぎた週は隠す
+  $('cal').replaceChildren(...cells);
+}
+function drawList() {
+  const box = $('list'), ts = state ? state.tasks.filter(t => t.left > 0) : []; box.replaceChildren();
+  if (!ts.length) return;
+  box.append(el('h2', '書いたもの'));
+  ts.sort((a, b) => (a.due || '9').localeCompare(b.due || '9')).forEach(t => {
+    const row = el('div', null, 'item'), s = el('span', t.name);
+    s.append(el('span', (!t.due ? '日にちなし' : short(t.due) + (t.fixed ? (t.time ? ' ' + t.time + 'から' : '') : t.moved ? 'から延期' : 'まで')) + (t.important ? '・大事' : ''), 'meta'));
+    const del = btn('消す', () => {
+      if (!confirm(`「${t.name}」を消しますか？`)) return;
+      state.tasks = state.tasks.filter(x => x !== t); state.plan = state.plan.filter(c => c.task !== t.id);
+      if (!state.tasks.some(x => x.name === t.name)) state.names = state.names.filter(o => o.name !== t.name);
+      refit(); drawInput();
+    });
+    del.setAttribute('aria-label', `「${t.name}」を消す`);
+    row.append(s, del); box.append(row);
+  });
+}
+function drawInput() { if (picked && picked < iso(day())) picked = null; if (state) ensure(); drawCal(); drawForm(); drawOften(); drawList(); }
+
+$('prev').onclick = () => { monthNo--; drawCal(); };
+$('next').onclick = () => { monthNo++; drawCal(); };
+$('imp').onclick = () => { $('imp').setAttribute('aria-pressed', $('imp').getAttribute('aria-pressed') !== 'true'); summary(); };
+$('time').onchange = summary;
+$('add').onclick = () => {
+  const name = $('name').value.trim();
+  $('err').textContent = name ? '' : '名前を書いてください。短くて大丈夫です。';
+  if (!name) return $('name').focus();
+  ensure();
+  const fixed = !!picked && kind === 'do';
+  state.tasks.push({
+    id: Math.max(-1, ...state.tasks.map(t => t.id)) + 1, name, cat: catOf(name), due: picked, fixed, time: fixed ? $('time').value : '',
+    important: $('imp').getAttribute('aria-pressed') === 'true', left: fixed ? mins : Math.ceil(mins * BUFFER / 10) * 10
+  });
+  state.names = [{ name, mins }, ...state.names.filter(o => o.name !== name)].slice(0, 30);
+  stopped = false; refit();
+  $('name').value = ''; $('time').value = ''; mins = 30; $('imp').setAttribute('aria-pressed', 'false'); $('more').open = false;
+  drawInput(); $('added').textContent = `「${name}」を追加しました。計画にも入っています。`;
+};
+['wd', 'we'].forEach(id => $(id).onchange = () => { if (state) { state[id] = +$(id).value; refit(); } });
+document.querySelectorAll('[data-tab]').forEach(b => b.onclick = () => show(b.dataset.tab));
+document.querySelectorAll('[data-mood]').forEach(b => b.onclick = () => { mood = b.dataset.mood; resting = false; stopped = false; drawToday(); });
+show(state ? 'today' : 'input');
+</script>
+</body>
+</html>
