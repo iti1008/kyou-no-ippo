@@ -127,7 +127,8 @@ nav button[aria-current=page]{background:var(--soft);font-weight:600}
       <div><label for="we">土日</label><select id="we"></select></div>
     </div>
   </details>
-  <p class="note">入力した内容は、このブラウザの中だけに保存します。調子は保存しません。</p>
+  <details id="lineBox" hidden><summary>LINEで通知を受け取る</summary><div id="lineBody" aria-live="polite"></div></details>
+  <p class="note" id="where">入力した内容は、このブラウザの中だけに保存します。調子は保存しません。</p>
 </section>
 </main>
 </div>
@@ -138,6 +139,8 @@ nav button[aria-current=page]{background:var(--soft);font-weight:600}
 <script>
 const $ = id => document.getElementById(id);
 const KEY = 'kyou-no-ippo-demo';
+const API = 'https://kyou-no-ippo-line.kyou-no-ippo-line.workers.dev';  // LINE通知サーバーのURL。空の間は、通知の設定を画面に出さない
+const LINE_ADD = 'https://line.me/R/ti/p/@069rxfcl';                    // LINE公式アカウントの友だち追加URL
 const BUFFER = 1.3;   // 所要時間を3割長めに見積もる
 const FILL = 0.7;     // 使える時間の7割まで予定を入れる
 const HORIZON = 180;  // 何日先まで計画するか
@@ -166,7 +169,7 @@ const daysTo = s => Math.round((fromIso(s) - day()) / 864e5);
 let editing = null, origin = 'input'; // 直している途中のタスクと、戻る先の画面
 let state = null, mood = 'normal', stepNo = 0, resting = false, stopped = false;
 try { state = JSON.parse(localStorage.getItem(KEY)); } catch (e) {}
-const save = () => { try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) {} };
+const save = () => { try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) {} syncSoon(); };
 
 // 名前から分野を推測する（将来はここをAIに置き換える）
 const catOf = name => Object.keys(CATS).find(c => CATS[c].test(name)) || 'その他';
@@ -462,6 +465,71 @@ $('add').onclick = () => {
   resetForm(); drawInput(); $('added').textContent = `「${name}」を追加しました。計画にも入っています。`;
 };
 ['wd', 'we'].forEach(id => $(id).onchange = () => { if (state) { state[id] = +$(id).value; refit(); } });
+// ---- LINE通知（つないだ人だけ、予定の写しをサーバーに預ける） ----
+const LKEY = KEY + '-line';
+let link = null, syncTimer = 0, sending = false, again = false;
+try { link = JSON.parse(localStorage.getItem(LKEY)); } catch (e) {}
+function setLink(v) { link = v; try { v ? localStorage.setItem(LKEY, JSON.stringify(v)) : localStorage.removeItem(LKEY); } catch (e) {} drawLine(); }
+const call = (path, method, body) => fetch(API + path, {
+  method, body: body && JSON.stringify(body), headers: { ...(link && { Authorization: 'Bearer ' + link.token }), ...(body && { 'Content-Type': 'application/json' }) }
+});
+// 送るのは、残っている予定の日にち・時刻・名前・時間だけ。調子や分野は送らない
+const lineItems = () => !state ? [] : state.plan.filter(c => !c.done && c.date <= iso(day(60))).sort((a, b) => a.date.localeCompare(b.date)).slice(0, 400)
+  .map(c => { const t = taskOf(c); return { date: c.date, time: t.fixed && t.time || '', name: t.name, min: c.min }; });
+function syncSoon() { if (API && link && link.linked) { clearTimeout(syncTimer); syncTimer = setTimeout(sync, 800); } }
+async function sync() {
+  if (!API || !link || !link.linked) return;
+  if (sending) { again = true; return; }
+  sending = true; clearTimeout(syncTimer); syncTimer = 0;
+  const mine = link.token;
+  try {
+    const res = await call('/api/plan', 'PUT', { items: lineItems() });
+    if (link && link.token === mine) {
+      if (res.status === 401 || res.status === 409) { setLink(null); lineNote('LINEの通知は止まっています。使う時は、もう一度つないでください。'); }
+      else setLink({ ...link, ok: res.ok });
+    }
+  } catch (e) { if (link && link.token === mine) setLink({ ...link, ok: false }); }
+  sending = false;
+  if (again) { again = false; sync(); }
+}
+function lineNote(text) { $('lineBody').append(el('p', text, 'note')); }
+async function lineDo(b, fn) { b.disabled = true; try { await fn(); } catch (e) { b.disabled = false; lineNote('つながりませんでした。電波のよい所で、もう一度押してください。'); } }
+function drawLine() {
+  $('lineBox').hidden = !API;
+  if (!API) return;
+  const box = $('lineBody'); box.replaceChildren();
+  $('where').textContent = link && link.linked ? '入力した内容はこのブラウザに保存し、LINE通知のために予定の写しをサーバーに預けています。調子は保存しません。' : '入力した内容は、このブラウザの中だけに保存します。調子は保存しません。';
+  if (!link) {
+    box.append(el('p', '毎朝6時ごろに、今日と明日の予定がLINEに届きます。'),
+      el('p', 'つなぐと、予定の名前・日にち・時刻・かかる時間をサーバーに預けます。このツールの管理者は、その内容を見ることができます。調子は送りません。', 'note'));
+    const b = btn('同意してつなぐ', () => lineDo(b, async () => {
+      const res = await call('/api/link', 'POST'); if (!res.ok) throw 0;
+      setLink({ ...await res.json(), linked: false });
+    }), true);
+    return box.append(b);
+  }
+  const stop = btn(link.linked ? '通知をやめて、預けた予定を消す' : 'やめる', () => lineDo(stop, async () => {
+    const res = await call('/api/me', 'DELETE'); if (!res.ok && res.status !== 401) throw 0;
+    setLink(null); lineNote('通知をやめました。サーバーの予定も消えています。');
+  }));
+  if (link.linked) return box.append(el('p', '毎朝6時ごろに、LINEでお知らせします。'),
+    el('p', link.ok === false ? '最新の予定をまだ送れていません。次に開いた時に、もう一度送ります。' : '予定を追加したり直したりすると、自動で反映します。', 'note'), stop);
+  box.append(el('p', '1. LINEで友だちに追加する'));
+  if (/^https:/.test(LINE_ADD)) { const a = el('a', '友だち追加の画面を開く'); a.href = LINE_ADD; a.target = '_blank'; a.rel = 'noopener'; box.append(a); }
+  const check = btn('つながったか確認する', () => lineDo(check, async () => {
+    const res = await call('/api/status', 'GET');
+    if (res.status === 401) { setLink(null); return lineNote('番号の期限が切れました。もう一度つないでください。'); }
+    if (!res.ok) throw 0;
+    if ((await res.json()).linked) { setLink({ token: link.token, linked: true }); return sync(); }
+    check.disabled = false; lineNote('まだつながっていません。番号をLINEのトークに送ってから、もう一度押してください。');
+  }), true);
+  const row = el('div', null, 'pick'); row.style.marginTop = '12px'; row.append(stop);
+  box.append(el('p', '2. この番号をトークに送る（10分以内）'), el('p', link.code, 'big'), check, row);
+}
+document.addEventListener('visibilitychange', () => { if (document.hidden ? syncTimer : link && link.ok === false) sync(); });
+addEventListener('online', () => { if (link && link.ok === false) sync(); });
+drawLine(); sync();
+
 document.querySelectorAll('[data-tab]').forEach(b => b.onclick = () => show(b.dataset.tab));
 document.querySelectorAll('[data-mood]').forEach(b => b.onclick = () => { mood = b.dataset.mood; resting = false; stopped = false; drawToday(); });
 show(state ? 'today' : 'input');
